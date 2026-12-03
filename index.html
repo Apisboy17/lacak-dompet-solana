@@ -316,7 +316,16 @@
 (function(){
   "use strict";
 
-  var RPC_URL = "https://api.mainnet-beta.solana.com";
+  // Beberapa server RPC publik dicoba bergantian: kalau server utama lambat
+  // atau menolak, otomatis pindah ke server cadangan.
+  var RPC_ENDPOINTS = [
+    "https://api.mainnet-beta.solana.com",
+    "https://solana-rpc.publicnode.com",
+    "https://solana.drpc.org"
+  ];
+  var RPC_TIMEOUT_MS = 12000;   // batas tunggu per percobaan
+  var RPC_ROUNDS = 2;           // tiap server dicoba sampai 2 putaran
+  var rpcPreferred = 0;         // server yang terakhir berhasil, dicoba duluan
   var COINGECKO_URL = "https://api.coingecko.com/api/v3/simple/price?ids=solana,usd-coin,tether,bonk,jupiter-exchange-solana,raydium,dogwifcoin,pyth-network&vs_currencies=usd,idr&include_24hr_change=true";
   var ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
   var EXAMPLE_ADDRESS = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
@@ -346,8 +355,11 @@
     prices: null,        // CoinGecko response object
     address: null,
     solBalance: null,    // in SOL (number)
-    tokens: []           // {mint, uiAmount, known|null}
+    tokens: [],          // {mint, uiAmount, known|null}
+    balanceStatus: "idle",  // idle | loading | ok | error
+    tokensStatus: "idle"    // idle | loading | ok | error
   };
+  var walletSeq = 0; // nomor urut pemuatan dompet, agar hasil lama tidak menimpa yang baru
 
   function $(id){ return document.getElementById(id); }
 
@@ -368,6 +380,7 @@
     solFiat: $("solFiat"),
     solChange: $("solChange"),
     tokenList: $("tokenList"),
+    tokenDesc: $("tokenDesc"),
     tokenEmpty: $("tokenEmpty"),
     walletError: $("walletError"),
     watchGrid: $("watchGrid"),
@@ -506,12 +519,19 @@
     });
   }
 
-  /* ---------- Solana RPC ---------- */
-  function rpc(method, params){
-    return fetch(RPC_URL, {
+  /* ---------- Solana RPC: banyak server + coba ulang otomatis ---------- */
+  function delay(ms){
+    return new Promise(function(resolve){ setTimeout(resolve, ms); });
+  }
+
+  // Satu kali panggilan ke satu server, dibatasi waktu tunggu.
+  function rpcOnce(url, method, params){
+    var controller = ("AbortController" in window) ? new AbortController() : null;
+    var request = fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: method, params: params })
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: method, params: params }),
+      signal: controller ? controller.signal : undefined
     }).then(function(res){
       if (!res.ok) throw new Error("RPC HTTP " + res.status);
       return res.json();
@@ -519,52 +539,176 @@
       if (json.error) throw new Error(json.error.message || "RPC error");
       return json.result;
     });
+    var timeout = new Promise(function(resolve, reject){
+      setTimeout(function(){
+        if (controller) { try { controller.abort(); } catch(e){} }
+        reject(new Error("RPC timeout"));
+      }, RPC_TIMEOUT_MS);
+    });
+    return Promise.race([request, timeout]);
+  }
+
+  // Coba server yang terakhir berhasil dulu, lalu server cadangan lainnya,
+  // diulang beberapa putaran dengan jeda — supaya jaringan lambat tetap
+  // berkesempatan berhasil sebelum menyerah.
+  function rpc(method, params, onStatus){
+    var order = [];
+    for (var i = 0; i < RPC_ENDPOINTS.length; i++){
+      order.push((rpcPreferred + i) % RPC_ENDPOINTS.length);
+    }
+    var totalAttempts = order.length * RPC_ROUNDS;
+    var attempt = 0;
+    function tryNext(){
+      if (attempt >= totalAttempts){
+        return Promise.reject(new Error("Semua server Solana gagal dihubungi"));
+      }
+      var idx = order[attempt % order.length];
+      attempt++;
+      if (onStatus) onStatus(attempt, totalAttempts);
+      return rpcOnce(RPC_ENDPOINTS[idx], method, params)
+        .then(function(result){
+          rpcPreferred = idx; // ingat server ini untuk panggilan berikutnya
+          return result;
+        })
+        .catch(function(){
+          return delay(Math.min(600 * attempt, 2500)).then(tryNext);
+        });
+    }
+    return tryNext();
+  }
+
+  function walletStatusCb(seq){
+    return function(attempt, total){
+      if (seq !== walletSeq) return;
+      if (state.balanceStatus === "loading" || state.tokensStatus === "loading"){
+        els.portfolioSub.textContent = "Menghubungi jaringan Solana… percobaan " + attempt + " dari " + total + ". Kalau jaringan lambat, app otomatis pindah ke server cadangan.";
+      }
+    };
+  }
+
+  // Saldo dan token dimuat TERPISAH: satu gagal, yang lain tetap tampil.
+  function fetchBalance(address, seq){
+    state.balanceStatus = "loading";
+    return rpc("getBalance", [address], walletStatusCb(seq))
+      .then(function(result){
+        if (seq !== walletSeq) return;
+        state.solBalance = result.value / 1000000000;
+        state.balanceStatus = "ok";
+      })
+      .catch(function(){
+        if (seq !== walletSeq) return;
+        state.solBalance = null;
+        state.balanceStatus = "error";
+      })
+      .then(function(){
+        if (seq !== walletSeq) return;
+        renderWallet();
+        renderWalletError();
+      });
+  }
+
+  function fetchTokens(address, seq){
+    state.tokensStatus = "loading";
+    return rpc("getTokenAccountsByOwner", [
+      address,
+      { programId: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" },
+      { encoding: "jsonParsed" }
+    ], walletStatusCb(seq))
+      .then(function(result){
+        if (seq !== walletSeq) return;
+        var list = [];
+        (result.value || []).forEach(function(acc){
+          try {
+            var info = acc.account.data.parsed.info;
+            var amt = info.tokenAmount;
+            var ui = typeof amt.uiAmount === "number" ? amt.uiAmount : parseFloat(amt.uiAmountString || "0");
+            if (ui > 0){
+              list.push({ mint: info.mint, uiAmount: ui, known: KNOWN_MINTS[info.mint] || null });
+            }
+          } catch(e){ /* abaikan akun yang tidak bisa dibaca */ }
+        });
+        list.sort(function(a, b){ return b.uiAmount - a.uiAmount; });
+        state.tokens = list;
+        state.tokensStatus = "ok";
+      })
+      .catch(function(){
+        if (seq !== walletSeq) return;
+        state.tokens = [];
+        state.tokensStatus = "error";
+      })
+      .then(function(){
+        if (seq !== walletSeq) return;
+        renderWallet();
+        renderWalletError();
+      });
   }
 
   function loadWallet(address){
     state.address = address;
+    var seq = ++walletSeq;
+    state.solBalance = null;
+    state.tokens = [];
     els.walletCard.hidden = false;
     els.walletAddr.style.display = "block";
     els.walletAddr.textContent = "Alamat: " + address;
     els.solAmount.textContent = "Memuat…";
     els.solFiat.textContent = "";
+    els.solChange.textContent = "—";
+    els.solChange.className = "change";
     els.tokenList.innerHTML = "";
     els.tokenEmpty.hidden = true;
+    els.tokenDesc.textContent = "Memuat daftar token dari jaringan Solana…";
     hideMsg(els.walletError);
+    els.portfolioTotal.textContent = "—";
     els.portfolioSub.textContent = "Mengambil saldo dari jaringan Solana…";
 
-    var balancePromise = rpc("getBalance", [address]).then(function(result){
-      state.solBalance = result.value / 1000000000;
-    });
-    var tokensPromise = rpc("getTokenAccountsByOwner", [
-      address,
-      { programId: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" },
-      { encoding: "jsonParsed" }
-    ]).then(function(result){
-      var list = [];
-      (result.value || []).forEach(function(acc){
-        try {
-          var info = acc.account.data.parsed.info;
-          var amt = info.tokenAmount;
-          var ui = typeof amt.uiAmount === "number" ? amt.uiAmount : parseFloat(amt.uiAmountString || "0");
-          if (ui > 0){
-            list.push({ mint: info.mint, uiAmount: ui, known: KNOWN_MINTS[info.mint] || null });
-          }
-        } catch(e){ /* abaikan akun yang tidak bisa dibaca */ }
-      });
-      list.sort(function(a, b){ return b.uiAmount - a.uiAmount; });
-      state.tokens = list;
-    });
+    return Promise.all([fetchBalance(address, seq), fetchTokens(address, seq)]);
+  }
 
-    return Promise.all([balancePromise, tokensPromise])
-      .then(function(){ renderWallet(); })
-      .catch(function(){
-        state.solBalance = null;
-        state.tokens = [];
-        els.solAmount.textContent = "—";
-        showErrorWithRetry(els.walletError, function(){ loadWallet(state.address); });
-        renderPortfolio();
-      });
+  // Pesan error dompet + tombol Coba Lagi yang benar-benar mengambil ulang
+  // bagian yang gagal (saldo dan/atau token) dari jaringan.
+  function renderWalletError(){
+    var balErr = state.balanceStatus === "error";
+    var tokErr = state.tokensStatus === "error";
+    if (!balErr && !tokErr){ hideMsg(els.walletError); return; }
+    var what = balErr && tokErr ? "Saldo SOL dan daftar token" : (balErr ? "Saldo SOL" : "Daftar token");
+    els.walletError.innerHTML = "";
+    var span = document.createElement("span");
+    span.textContent = what + " belum berhasil dimuat — server utama dan server cadangan Solana sudah dicoba berulang kali, kemungkinan jaringan sedang sangat lambat. Ketuk Coba Lagi untuk mengambil ulang dari jaringan.";
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn btn-ghost btn-small";
+    btn.textContent = "Coba Lagi";
+    btn.addEventListener("click", function(){
+      btn.disabled = true;
+      btn.textContent = "Mencoba lagi…";
+      retryWalletParts();
+    });
+    els.walletError.appendChild(span);
+    els.walletError.appendChild(document.createElement("br"));
+    els.walletError.appendChild(btn);
+    els.walletError.classList.add("show");
+  }
+
+  function retryWalletParts(){
+    if (!state.address) return Promise.resolve();
+    var seq = walletSeq;
+    var jobs = [];
+    if (state.balanceStatus === "error"){
+      els.solAmount.textContent = "Memuat…";
+      els.solFiat.textContent = "";
+      jobs.push(fetchBalance(state.address, seq));
+    }
+    if (state.tokensStatus === "error"){
+      els.tokenDesc.textContent = "Memuat ulang daftar token dari jaringan Solana…";
+      jobs.push(fetchTokens(state.address, seq));
+    }
+    if (!jobs.length){
+      els.solAmount.textContent = "Memuat…";
+      jobs.push(fetchBalance(state.address, seq));
+      jobs.push(fetchTokens(state.address, seq));
+    }
+    return Promise.all(jobs);
   }
 
   /* ---------- Rendering wallet ---------- */
@@ -587,10 +731,21 @@
       var pct = changeOf("solana", state.currency);
       els.solChange.textContent = fmtChange(pct);
       els.solChange.className = "change " + (pct === null ? "" : (pct >= 0 ? "up" : "down"));
+    } else if (state.balanceStatus === "error"){
+      els.solAmount.textContent = "—";
+      els.solFiat.textContent = "Saldo belum berhasil dimuat.";
+      els.solChange.textContent = "—";
+      els.solChange.className = "change";
+    }
+
+    if (state.tokensStatus === "ok"){
+      els.tokenDesc.textContent = "Daftar token SPL yang ada di dompet ini.";
+    } else if (state.tokensStatus === "error"){
+      els.tokenDesc.textContent = "Daftar token belum berhasil dimuat.";
     }
 
     els.tokenList.innerHTML = "";
-    els.tokenEmpty.hidden = state.tokens.length > 0;
+    els.tokenEmpty.hidden = !(state.tokensStatus === "ok" && state.tokens.length === 0);
     state.tokens.forEach(function(t){
       var li = document.createElement("li");
       li.className = "token-item";
@@ -644,6 +799,9 @@
       if (!state.address){
         els.portfolioTotal.textContent = "—";
         els.portfolioSub.textContent = "Sambungkan dompet atau lacak alamat untuk melihat total nilai asetmu.";
+      } else if (state.balanceStatus === "error" && state.tokensStatus !== "loading"){
+        els.portfolioTotal.textContent = "—";
+        els.portfolioSub.textContent = "Saldo belum berhasil dimuat dari jaringan Solana. Ketuk Coba Lagi di bagian dompet di bawah untuk mengambil ulang.";
       }
       return;
     }
