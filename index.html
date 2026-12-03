@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Lacak Dompet Solana</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#f4f5fa;
+    --surface:#ffffff;
+    --surface-2:#eef0f7;
+    --text:#14101f;
+    --muted:#5b5670;
+    --border:#ddd9ec;
+    --purple:#7c3aed;
+    --purple-strong:#6d28d9;
+    --green:#0e9f6e;
+    --green-bright:#14f195;
+    --red:#d92d20;
+    --up:#0e9f6e;
+    --down:#d92d20;
+    --shadow:0 2px 14px rgba(30,16,80,.07);
+    --radius:16px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d0b16;
+      --surface:#17142a;
+      --surface-2:#201b38;
+      --text:#f2f0fa;
+      --muted:#a49ec2;
+      --border:#2e2850;
+      --purple:#a78bfa;
+      --purple-strong:#8b5cf6;
+      --green:#14f195;
+      --red:#ff6b5e;
+      --up:#14f195;
+      --down:#ff6b5e;
+      --shadow:0 2px 14px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0;
+    font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    font-size:17px;
+    line-height:1.55;
+  }
+  .wrap{max-width:760px;margin:0 auto;padding:20px 16px 40px;}
+
+  /* Header */
+  header{padding:14px 0 6px;}
+  .brand{display:flex;align-items:center;gap:12px;}
+  .brand-mark{
+    width:48px;height:48px;flex:0 0 48px;border-radius:14px;
+    background:var(--text);color:var(--bg);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .brand-mark svg{width:28px;height:28px;}
+  h1{font-size:30px;line-height:1.15;margin:0;font-weight:800;letter-spacing:-.02em;}
+  .subtitle{color:var(--muted);font-size:17px;margin:10px 0 0;max-width:56ch;}
+  .solana-strip{height:6px;border-radius:99px;margin:18px 0 4px;background:linear-gradient(90deg,#9945ff 0%,#8752f3 30%,#5497d5 62%,#14f195 100%);}
+
+  /* Cards */
+  .card{
+    background:var(--surface);border:1px solid var(--border);
+    border-radius:var(--radius);box-shadow:var(--shadow);
+    padding:20px;margin-top:18px;
+  }
+  .card h2{font-size:21px;margin:0 0 6px;font-weight:800;letter-spacing:-.01em;}
+  .card .desc{color:var(--muted);margin:0 0 14px;font-size:16px;}
+
+  /* Portfolio */
+  .portfolio{
+    background:var(--text);color:var(--bg);border:none;
+  }
+  .portfolio .label{font-size:15px;font-weight:600;opacity:.75;margin:0;text-transform:uppercase;letter-spacing:.06em;}
+  .portfolio .total{font-size:44px;font-weight:800;line-height:1.1;margin:6px 0 2px;letter-spacing:-.02em;word-break:break-word;}
+  .portfolio .sub{font-size:16px;opacity:.8;margin:0;}
+  .portfolio .wallet-addr{
+    margin-top:14px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    font-size:13.5px;word-break:break-all;background:rgba(127,127,160,.18);
+    padding:10px 12px;border-radius:10px;display:none;
+  }
+
+  /* Currency toggle */
+  .currency-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:18px;}
+  .currency-row .hint{color:var(--muted);font-size:15px;margin:0;}
+  .toggle{display:inline-flex;background:var(--surface-2);border:1px solid var(--border);border-radius:99px;padding:4px;gap:4px;}
+  .toggle button{
+    border:0;background:transparent;color:var(--muted);font:inherit;font-weight:700;
+    font-size:16px;padding:10px 22px;border-radius:99px;cursor:pointer;min-height:44px;
+  }
+  .toggle button[aria-pressed="true"]{background:var(--purple);color:#fff;}
+  @media (prefers-color-scheme: dark){
+    .toggle button[aria-pressed="true"]{color:#17102e;}
+  }
+
+  /* Buttons */
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:10px;
+    font:inherit;font-weight:700;font-size:17px;cursor:pointer;
+    border-radius:12px;padding:14px 20px;min-height:52px;border:1px solid transparent;
+    text-decoration:none;width:100%;
+  }
+  .btn:active{transform:translateY(1px);}
+  .btn-phantom{background:#512da8;color:#fff;}
+  .btn-phantom:hover{background:#4527a0;}
+  .btn-primary{background:var(--purple);color:#fff;}
+  .btn-primary:hover{background:var(--purple-strong);}
+  @media (prefers-color-scheme: dark){ .btn-primary{color:#17102e;} .btn-primary:hover{color:#17102e;} }
+  .btn-ghost{background:var(--surface);color:var(--text);border-color:var(--border);}
+  .btn-ghost:hover{background:var(--surface-2);}
+  .btn-small{width:auto;padding:10px 18px;min-height:44px;font-size:16px;}
+  .btn[disabled]{opacity:.55;cursor:wait;}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;}
+  .btn-row .btn{flex:1 1 200px;}
+
+  /* Forms */
+  label.field-label{display:block;font-weight:700;font-size:16px;margin-bottom:8px;}
+  input[type="text"]{
+    width:100%;font:inherit;font-size:16px;padding:14px 14px;min-height:52px;
+    border-radius:12px;border:1.5px solid var(--border);
+    background:var(--surface);color:var(--text);
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  input[type="text"]:focus{outline:3px solid var(--purple);outline-offset:1px;border-color:var(--purple);}
+  input[aria-invalid="true"]{border-color:var(--red);}
+
+  /* Messages */
+  .msg{border-radius:12px;padding:14px 16px;margin-top:14px;font-size:16px;display:none;}
+  .msg.show{display:block;}
+  .msg-error{background:#fdeceb;color:#8a1c14;border:1px solid #f5c6c0;}
+  .msg-info{background:var(--surface-2);color:var(--text);border:1px solid var(--border);}
+  .msg-success{background:#e6f9f0;color:#0b5c3f;border:1px solid #a7e8c8;}
+  @media (prefers-color-scheme: dark){
+    .msg-error{background:#3a1712;color:#ffb4a8;border-color:#6e2a20;}
+    .msg-success{background:#0d2b1e;color:#7fe7bb;border-color:#14532d;}
+  }
+  .msg .btn{margin-top:10px;}
+
+  /* SOL balance */
+  .sol-balance{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:4px;}
+  .sol-amount{font-size:36px;font-weight:800;letter-spacing:-.02em;}
+  .sol-symbol{font-size:20px;font-weight:700;color:var(--muted);}
+  .sol-fiat{font-size:19px;font-weight:700;margin-top:2px;}
+  .change{font-weight:700;font-size:16px;}
+  .change.up{color:var(--up);}
+  .change.down{color:var(--down);}
+
+  /* Token lists */
+  .token-list{list-style:none;margin:6px 0 0;padding:0;}
+  .token-item{
+    display:flex;align-items:center;gap:14px;padding:14px 0;
+    border-top:1px solid var(--border);
+  }
+  .token-item:first-child{border-top:none;}
+  .token-badge{
+    width:46px;height:46px;flex:0 0 46px;border-radius:50%;
+    background:var(--surface-2);border:1px solid var(--border);
+    display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:13px;color:var(--purple);text-align:center;
+    overflow:hidden;padding:2px;
+  }
+  .token-main{flex:1 1 auto;min-width:0;}
+  .token-name{font-weight:700;font-size:17px;margin:0;}
+  .token-amount{color:var(--muted);font-size:15px;margin:0;word-break:break-word;}
+  .token-value{text-align:right;flex:0 0 auto;}
+  .token-value .val{font-weight:800;font-size:17px;margin:0;}
+  .token-value .price{color:var(--muted);font-size:14.5px;margin:0;}
+  .no-price{color:var(--muted);font-size:14.5px;font-style:italic;}
+  .empty-note{color:var(--muted);font-size:16px;margin:8px 0 0;}
+
+  /* Watchlist */
+  .watch-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px;}
+  @media (max-width:480px){ .watch-grid{grid-template-columns:1fr;} }
+  .watch-item{
+    background:var(--surface-2);border:1px solid var(--border);
+    border-radius:12px;padding:14px 16px;
+  }
+  .watch-item .w-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;}
+  .watch-item .w-sym{font-weight:800;font-size:18px;}
+  .watch-item .w-name{color:var(--muted);font-size:14px;}
+  .watch-item .w-price{font-weight:800;font-size:21px;margin:6px 0 0;letter-spacing:-.01em;}
+  .watch-item .w-price-alt{color:var(--muted);font-size:14.5px;margin:0;}
+  .watch-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+  .updated-at{color:var(--muted);font-size:14px;margin:10px 0 0;}
+
+  .spinner{
+    width:20px;height:20px;border-radius:50%;flex:0 0 20px;
+    border:3px solid rgba(255,255,255,.35);border-top-color:#fff;
+    animation:spin .8s linear infinite;display:none;
+  }
+  .loading .spinner{display:inline-block;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  @media (prefers-reduced-motion: reduce){
+    .spinner{animation:none;}
+    .btn:active{transform:none;}
+  }
+
+  footer{margin-top:28px;color:var(--muted);font-size:15px;text-align:center;line-height:1.7;}
+  footer a{color:var(--purple);font-weight:700;}
+  footer .disclaimer{margin-top:6px;}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="3"/><path d="M16 12.5h.01"/><path d="M2 10h20"/></svg>
+      </div>
+      <h1>Lacak Dompet Solana</h1>
+    </div>
+    <p class="subtitle">Lihat saldo SOL dan token di dompet Solana mana pun — lengkap dengan harga live dalam USD dan Rupiah. Tanpa login, tanpa kunci API.</p>
+    <div class="solana-strip" aria-hidden="true"></div>
+  </header>
+
+  <!-- Total portofolio -->
+  <section class="card portfolio" aria-live="polite">
+    <p class="label">Total Nilai Portofolio</p>
+    <p class="total" id="portfolioTotal">—</p>
+    <p class="sub" id="portfolioSub">Sambungkan dompet atau lacak alamat untuk melihat total nilai asetmu.</p>
+    <p class="wallet-addr" id="walletAddr"></p>
+  </section>
+
+  <!-- Toggle mata uang -->
+  <div class="currency-row">
+    <p class="hint">Tampilkan semua nilai dalam:</p>
+    <div class="toggle" role="group" aria-label="Pilih mata uang">
+      <button type="button" id="curUsd" aria-pressed="true">USD&nbsp;$</button>
+      <button type="button" id="curIdr" aria-pressed="false">IDR&nbsp;Rp</button>
+    </div>
+  </div>
+
+  <!-- Sambung Phantom -->
+  <section class="card">
+    <h2>Sambungkan Dompet</h2>
+    <p class="desc">Cara tercepat: sambungkan dompet Phantom milikmu, alamatnya langsung terlacak otomatis.</p>
+    <button class="btn btn-phantom" type="button" id="btnPhantom">
+      <span class="spinner" aria-hidden="true"></span>
+      <span id="btnPhantomText">Sambung Dompet Phantom</span>
+    </button>
+    <div class="msg msg-info" id="phantomMsg" role="status"></div>
+  </section>
+
+  <!-- Input manual -->
+  <section class="card">
+    <h2>Lacak Alamat Manual</h2>
+    <p class="desc">Tempel alamat dompet Solana (contoh: alamat Phantom, Solflare, atau bursa) lalu ketuk Lacak Alamat.</p>
+    <form id="trackForm" novalidate>
+      <label class="field-label" for="addressInput">Alamat dompet Solana</label>
+      <input type="text" id="addressInput" placeholder="Contoh: 9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" autocomplete="off" autocapitalize="none" spellcheck="false" />
+      <div class="msg msg-error" id="inputError" role="alert"></div>
+      <div class="btn-row">
+        <button class="btn btn-primary" type="submit" id="btnTrack">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Lacak Alamat</span>
+        </button>
+        <button class="btn btn-ghost" type="button" id="btnExample">Coba Alamat Contoh</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Hasil dompet -->
+  <section class="card" id="walletCard" hidden>
+    <h2>Saldo SOL</h2>
+    <div class="sol-balance">
+      <span class="sol-amount" id="solAmount">—</span>
+      <span class="sol-symbol">SOL</span>
+    </div>
+    <p class="sol-fiat" id="solFiat">—</p>
+    <p style="margin:4px 0 0;">Perubahan harga SOL 24 jam: <span class="change" id="solChange">—</span></p>
+
+    <h2 style="margin-top:24px;">Token di Dompet</h2>
+    <p class="desc" id="tokenDesc">Daftar token SPL yang ada di dompet ini.</p>
+    <ul class="token-list" id="tokenList"></ul>
+    <p class="empty-note" id="tokenEmpty" hidden>Dompet ini tidak memegang token SPL apa pun.</p>
+    <div class="msg msg-error" id="walletError" role="alert"></div>
+  </section>
+
+  <!-- Watchlist -->
+  <section class="card">
+    <div class="watch-head">
+      <h2 style="margin:0;">Harga Token Populer</h2>
+      <button class="btn btn-ghost btn-small" type="button" id="btnReloadPrices">
+        <span class="spinner" aria-hidden="true" style="border-color:rgba(120,120,160,.35);border-top-color:var(--purple);"></span>
+        <span>Muat Ulang Harga</span>
+      </button>
+    </div>
+    <p class="desc">Harga live token-token populer di jaringan Solana.</p>
+    <div class="watch-grid" id="watchGrid"></div>
+    <div class="msg msg-error" id="watchError" role="alert"></div>
+    <p class="updated-at" id="updatedAt"></p>
+  </section>
+
+  <footer>
+    <p>Data harga oleh <a href="https://www.coingecko.com" target="_blank" rel="noopener">CoinGecko</a> · Saldo dompet dari jaringan Solana (mainnet-beta)</p>
+    <p class="disclaimer">Bukan saran finansial. Harga dapat berubah sewaktu-waktu.</p>
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var RPC_URL = "https://api.mainnet-beta.solana.com";
+  var COINGECKO_URL = "https://api.coingecko.com/api/v3/simple/price?ids=solana,usd-coin,tether,bonk,jupiter-exchange-solana,raydium,dogwifcoin,pyth-network&vs_currencies=usd,idr&include_24hr_change=true";
+  var ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+  var EXAMPLE_ADDRESS = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
+
+  var WATCHLIST = [
+    { id:"solana", symbol:"SOL",  name:"Solana" },
+    { id:"usd-coin", symbol:"USDC", name:"USD Coin" },
+    { id:"tether", symbol:"USDT", name:"Tether" },
+    { id:"bonk", symbol:"BONK", name:"Bonk" },
+    { id:"jupiter-exchange-solana", symbol:"JUP", name:"Jupiter" },
+    { id:"raydium", symbol:"RAY", name:"Raydium" },
+    { id:"dogwifcoin", symbol:"WIF", name:"dogwifhat" },
+    { id:"pyth-network", symbol:"PYTH", name:"Pyth Network" }
+  ];
+
+  var KNOWN_MINTS = {
+    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": { id:"usd-coin", symbol:"USDC", name:"USD Coin" },
+    "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": { id:"tether", symbol:"USDT", name:"Tether" },
+    "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsTh":   { id:"jupiter-exchange-solana", symbol:"JUP", name:"Jupiter" },
+    "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R": { id:"raydium", symbol:"RAY", name:"Raydium" },
+    "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263": { id:"bonk", symbol:"BONK", name:"Bonk" },
+    "So11111111111111111111111111111111111111112":  { id:"solana", symbol:"wSOL", name:"Wrapped SOL" }
+  };
+
+  var state = {
+    currency: "usd",
+    prices: null,        // CoinGecko response object
+    address: null,
+    solBalance: null,    // in SOL (number)
+    tokens: []           // {mint, uiAmount, known|null}
+  };
+
+  function $(id){ return document.getElementById(id); }
+
+  var els = {
+    portfolioTotal: $("portfolioTotal"),
+    portfolioSub: $("portfolioSub"),
+    walletAddr: $("walletAddr"),
+    btnPhantom: $("btnPhantom"),
+    btnPhantomText: $("btnPhantomText"),
+    phantomMsg: $("phantomMsg"),
+    form: $("trackForm"),
+    input: $("addressInput"),
+    inputError: $("inputError"),
+    btnTrack: $("btnTrack"),
+    btnExample: $("btnExample"),
+    walletCard: $("walletCard"),
+    solAmount: $("solAmount"),
+    solFiat: $("solFiat"),
+    solChange: $("solChange"),
+    tokenList: $("tokenList"),
+    tokenEmpty: $("tokenEmpty"),
+    walletError: $("walletError"),
+    watchGrid: $("watchGrid"),
+    watchError: $("watchError"),
+    updatedAt: $("updatedAt"),
+    btnReload: $("btnReloadPrices"),
+    curUsd: $("curUsd"),
+    curIdr: $("curIdr")
+  };
+
+  /* ---------- Formatting ---------- */
+  function fmtMoney(value, currency){
+    if (value === null || value === undefined || isNaN(value)) return "—";
+    if (currency === "idr"){
+      return "Rp" + new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Math.round(value));
+    }
+    return "$" + new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+  }
+  function fmtPrice(value, currency){
+    if (value === null || value === undefined || isNaN(value)) return "—";
+    if (currency === "idr"){
+      return "Rp" + new Intl.NumberFormat("id-ID", { maximumFractionDigits: value < 100 ? 2 : 0 }).format(value);
+    }
+    var digits = value < 0.01 ? 6 : (value < 1 ? 4 : 2);
+    return "$" + new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: digits }).format(value);
+  }
+  function fmtAmount(n){
+    if (n === null || n === undefined || isNaN(n)) return "—";
+    return new Intl.NumberFormat("id-ID", { maximumFractionDigits: n < 1 ? 6 : 4 }).format(n);
+  }
+  function fmtChange(pct){
+    if (pct === null || pct === undefined || isNaN(pct)) return "—";
+    var sign = pct >= 0 ? "+" : "";
+    return sign + pct.toFixed(2).replace(".", ",") + "%";
+  }
+  function shortMint(mint){
+    if (mint.length <= 10) return mint;
+    return mint.slice(0, 4) + "…" + mint.slice(-4);
+  }
+
+  function showMsg(el, text){
+    el.textContent = text;
+    el.classList.add("show");
+  }
+  function hideMsg(el){
+    el.textContent = "";
+    el.classList.remove("show");
+  }
+  function showErrorWithRetry(el, retryFn){
+    el.innerHTML = "";
+    var span = document.createElement("span");
+    span.textContent = "Gagal memuat, coba lagi.";
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn btn-ghost btn-small";
+    btn.textContent = "Coba Lagi";
+    btn.addEventListener("click", retryFn);
+    el.appendChild(span);
+    el.appendChild(document.createElement("br"));
+    el.appendChild(btn);
+    el.classList.add("show");
+  }
+
+  /* ---------- CoinGecko prices ---------- */
+  function fetchPrices(){
+    els.btnReload.disabled = true;
+    els.btnReload.classList.add("loading");
+    hideMsg(els.watchError);
+    return fetch(COINGECKO_URL, { headers: { "Accept": "application/json" } })
+      .then(function(res){
+        if (!res.ok) throw new Error("CoinGecko HTTP " + res.status);
+        return res.json();
+      })
+      .then(function(data){
+        state.prices = data;
+        renderWatchlist();
+        renderWallet();
+        var now = new Date();
+        els.updatedAt.textContent = "Terakhir diperbarui: " + now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " WIB";
+      })
+      .catch(function(){
+        showErrorWithRetry(els.watchError, fetchPrices);
+        renderWallet();
+      })
+      .then(function(){
+        els.btnReload.disabled = false;
+        els.btnReload.classList.remove("loading");
+      });
+  }
+
+  function priceOf(cgId, currency){
+    if (!state.prices || !state.prices[cgId]) return null;
+    return state.prices[cgId][currency];
+  }
+  function changeOf(cgId, currency){
+    if (!state.prices || !state.prices[cgId]) return null;
+    return state.prices[cgId][currency + "_24h_change"];
+  }
+
+  function renderWatchlist(){
+    els.watchGrid.innerHTML = "";
+    WATCHLIST.forEach(function(t){
+      var item = document.createElement("div");
+      item.className = "watch-item";
+
+      var top = document.createElement("div");
+      top.className = "w-top";
+      var sym = document.createElement("span");
+      sym.className = "w-sym";
+      sym.textContent = t.symbol;
+      var chg = document.createElement("span");
+      var pct = changeOf(t.id, state.currency);
+      chg.className = "change " + (pct === null ? "" : (pct >= 0 ? "up" : "down"));
+      chg.textContent = fmtChange(pct) + " (24 jam)";
+      top.appendChild(sym);
+      top.appendChild(chg);
+
+      var name = document.createElement("div");
+      name.className = "w-name";
+      name.textContent = t.name;
+
+      var price = document.createElement("p");
+      price.className = "w-price";
+      price.textContent = fmtPrice(priceOf(t.id, state.currency), state.currency);
+
+      var alt = document.createElement("p");
+      alt.className = "w-price-alt";
+      var other = state.currency === "usd" ? "idr" : "usd";
+      alt.textContent = "≈ " + fmtPrice(priceOf(t.id, other), other);
+
+      item.appendChild(top);
+      item.appendChild(name);
+      item.appendChild(price);
+      item.appendChild(alt);
+      els.watchGrid.appendChild(item);
+    });
+  }
+
+  /* ---------- Solana RPC ---------- */
+  function rpc(method, params){
+    return fetch(RPC_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: method, params: params })
+    }).then(function(res){
+      if (!res.ok) throw new Error("RPC HTTP " + res.status);
+      return res.json();
+    }).then(function(json){
+      if (json.error) throw new Error(json.error.message || "RPC error");
+      return json.result;
+    });
+  }
+
+  function loadWallet(address){
+    state.address = address;
+    els.walletCard.hidden = false;
+    els.walletAddr.style.display = "block";
+    els.walletAddr.textContent = "Alamat: " + address;
+    els.solAmount.textContent = "Memuat…";
+    els.solFiat.textContent = "";
+    els.tokenList.innerHTML = "";
+    els.tokenEmpty.hidden = true;
+    hideMsg(els.walletError);
+    els.portfolioSub.textContent = "Mengambil saldo dari jaringan Solana…";
+
+    var balancePromise = rpc("getBalance", [address]).then(function(result){
+      state.solBalance = result.value / 1000000000;
+    });
+    var tokensPromise = rpc("getTokenAccountsByOwner", [
+      address,
+      { programId: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" },
+      { encoding: "jsonParsed" }
+    ]).then(function(result){
+      var list = [];
+      (result.value || []).forEach(function(acc){
+        try {
+          var info = acc.account.data.parsed.info;
+          var amt = info.tokenAmount;
+          var ui = typeof amt.uiAmount === "number" ? amt.uiAmount : parseFloat(amt.uiAmountString || "0");
+          if (ui > 0){
+            list.push({ mint: info.mint, uiAmount: ui, known: KNOWN_MINTS[info.mint] || null });
+          }
+        } catch(e){ /* abaikan akun yang tidak bisa dibaca */ }
+      });
+      list.sort(function(a, b){ return b.uiAmount - a.uiAmount; });
+      state.tokens = list;
+    });
+
+    return Promise.all([balancePromise, tokensPromise])
+      .then(function(){ renderWallet(); })
+      .catch(function(){
+        state.solBalance = null;
+        state.tokens = [];
+        els.solAmount.textContent = "—";
+        showErrorWithRetry(els.walletError, function(){ loadWallet(state.address); });
+        renderPortfolio();
+      });
+  }
+
+  /* ---------- Rendering wallet ---------- */
+  function tokenValueIn(t, currency){
+    if (!t.known) return null;
+    var p = priceOf(t.known.id, currency);
+    if (p === null) return null;
+    return t.uiAmount * p;
+  }
+
+  function renderWallet(){
+    if (!state.address) { renderPortfolio(); return; }
+
+    if (state.solBalance !== null){
+      els.solAmount.textContent = fmtAmount(state.solBalance);
+      var solPrice = priceOf("solana", state.currency);
+      els.solFiat.textContent = solPrice !== null
+        ? "Senilai " + fmtMoney(state.solBalance * solPrice, state.currency) + " · Harga SOL " + fmtPrice(solPrice, state.currency)
+        : "Harga SOL belum tersedia.";
+      var pct = changeOf("solana", state.currency);
+      els.solChange.textContent = fmtChange(pct);
+      els.solChange.className = "change " + (pct === null ? "" : (pct >= 0 ? "up" : "down"));
+    }
+
+    els.tokenList.innerHTML = "";
+    els.tokenEmpty.hidden = state.tokens.length > 0;
+    state.tokens.forEach(function(t){
+      var li = document.createElement("li");
+      li.className = "token-item";
+
+      var badge = document.createElement("div");
+      badge.className = "token-badge";
+      badge.textContent = t.known ? t.known.symbol : "???";
+      badge.setAttribute("aria-hidden", "true");
+
+      var main = document.createElement("div");
+      main.className = "token-main";
+      var name = document.createElement("p");
+      name.className = "token-name";
+      name.textContent = t.known ? (t.known.name + " (" + t.known.symbol + ")") : ("Token " + shortMint(t.mint));
+      var amount = document.createElement("p");
+      amount.className = "token-amount";
+      amount.textContent = "Jumlah: " + fmtAmount(t.uiAmount) + (t.known ? " " + t.known.symbol : "");
+      main.appendChild(name);
+      main.appendChild(amount);
+
+      var valueBox = document.createElement("div");
+      valueBox.className = "token-value";
+      var val = tokenValueIn(t, state.currency);
+      if (val !== null){
+        var v = document.createElement("p");
+        v.className = "val";
+        v.textContent = fmtMoney(val, state.currency);
+        var pr = document.createElement("p");
+        pr.className = "price";
+        pr.textContent = fmtPrice(priceOf(t.known.id, state.currency), state.currency) + " / token";
+        valueBox.appendChild(v);
+        valueBox.appendChild(pr);
+      } else {
+        var np = document.createElement("p");
+        np.className = "no-price";
+        np.textContent = "Harga tidak tersedia";
+        valueBox.appendChild(np);
+      }
+
+      li.appendChild(badge);
+      li.appendChild(main);
+      li.appendChild(valueBox);
+      els.tokenList.appendChild(li);
+    });
+
+    renderPortfolio();
+  }
+
+  function renderPortfolio(){
+    if (!state.address || state.solBalance === null){
+      if (!state.address){
+        els.portfolioTotal.textContent = "—";
+        els.portfolioSub.textContent = "Sambungkan dompet atau lacak alamat untuk melihat total nilai asetmu.";
+      }
+      return;
+    }
+    var cur = state.currency;
+    var total = 0;
+    var solPrice = priceOf("solana", cur);
+    if (solPrice !== null) total += state.solBalance * solPrice;
+    state.tokens.forEach(function(t){
+      var v = tokenValueIn(t, cur);
+      if (v !== null) total += v;
+    });
+    els.portfolioTotal.textContent = state.prices ? fmtMoney(total, cur) : "—";
+    els.portfolioSub.textContent = state.prices
+      ? "Dari " + fmtAmount(state.solBalance) + " SOL dan " + state.tokens.length + " jenis token, dihargai dengan harga live CoinGecko."
+      : "Saldo terbaca, tetapi harga live belum termuat. Total nilai akan muncul setelah harga berhasil dimuat.";
+  }
+
+  /* ---------- Currency toggle ---------- */
+  function setCurrency(cur){
+    state.currency = cur;
+    els.curUsd.setAttribute("aria-pressed", cur === "usd" ? "true" : "false");
+    els.curIdr.setAttribute("aria-pressed", cur === "idr" ? "true" : "false");
+    renderWatchlist();
+    renderWallet();
+  }
+  els.curUsd.addEventListener("click", function(){ setCurrency("usd"); });
+  els.curIdr.addEventListener("click", function(){ setCurrency("idr"); });
+
+  /* ---------- Phantom ---------- */
+  function getPhantom(){
+    if (window.solana && window.solana.isPhantom) return window.solana;
+    return null;
+  }
+  els.btnPhantom.addEventListener("click", function(){
+    hideMsg(els.phantomMsg);
+    var provider = getPhantom();
+    if (!provider){
+      showMsg(els.phantomMsg, "Dompet Phantom tidak terdeteksi di browser ini. Tenang — kamu tetap bisa melacak dompet dengan menempel alamatnya di bagian \"Lacak Alamat Manual\" di bawah. Kalau mau pakai Phantom, buka halaman ini dari aplikasi Phantom atau browser yang sudah terpasang ekstensi Phantom.");
+      els.input.focus();
+      return;
+    }
+    els.btnPhantom.disabled = true;
+    els.btnPhantom.classList.add("loading");
+    els.btnPhantomText.textContent = "Menyambungkan…";
+    provider.connect()
+      .then(function(resp){
+        var address = resp.publicKey.toString();
+        els.input.value = address;
+        els.phantomMsg.className = "msg msg-success";
+        showMsg(els.phantomMsg, "Dompet Phantom tersambung! Alamatmu sedang dilacak.");
+        return loadWallet(address);
+      })
+      .catch(function(){
+        els.phantomMsg.className = "msg msg-info";
+        showMsg(els.phantomMsg, "Penyambungan dibatalkan. Kamu bisa coba lagi, atau pakai input alamat manual di bawah.");
+      })
+      .then(function(){
+        els.btnPhantom.disabled = false;
+        els.btnPhantom.classList.remove("loading");
+        els.btnPhantomText.textContent = "Sambung Dompet Phantom";
+      });
+  });
+
+  /* ---------- Manual tracking ---------- */
+  function trackFromInput(){
+    var address = els.input.value.trim();
+    hideMsg(els.inputError);
+    els.input.removeAttribute("aria-invalid");
+    if (!ADDRESS_RE.test(address)){
+      els.input.setAttribute("aria-invalid", "true");
+      showMsg(els.inputError, "Alamat tidak valid. Alamat dompet Solana terdiri dari 32–44 karakter huruf dan angka (tanpa angka 0, huruf O, huruf I, dan huruf l). Periksa lagi alamatnya, ya.");
+      els.input.focus();
+      return;
+    }
+    els.btnTrack.disabled = true;
+    els.btnTrack.classList.add("loading");
+    loadWallet(address).then(function(){
+      els.btnTrack.disabled = false;
+      els.btnTrack.classList.remove("loading");
+      els.walletCard.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+  els.form.addEventListener("submit", function(ev){
+    ev.preventDefault();
+    trackFromInput();
+  });
+  els.btnExample.addEventListener("click", function(){
+    els.input.value = EXAMPLE_ADDRESS;
+    hideMsg(els.inputError);
+    els.input.removeAttribute("aria-invalid");
+    trackFromInput();
+  });
+
+  els.btnReload.addEventListener("click", fetchPrices);
+
+  /* ---------- Init ---------- */
+  renderWatchlist();
+  fetchPrices();
+})();
+</script>
+</body>
+</html>
