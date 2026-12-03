@@ -342,12 +342,12 @@
   ];
 
   var KNOWN_MINTS = {
-    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": { id:"usd-coin", symbol:"USDC", name:"USD Coin" },
-    "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": { id:"tether", symbol:"USDT", name:"Tether" },
-    "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsTh":   { id:"jupiter-exchange-solana", symbol:"JUP", name:"Jupiter" },
-    "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R": { id:"raydium", symbol:"RAY", name:"Raydium" },
-    "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263": { id:"bonk", symbol:"BONK", name:"Bonk" },
-    "So11111111111111111111111111111111111111112":  { id:"solana", symbol:"wSOL", name:"Wrapped SOL" }
+    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": { id:"usd-coin", symbol:"USDC", name:"USD Coin", decimals:6 },
+    "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": { id:"tether", symbol:"USDT", name:"Tether", decimals:6 },
+    "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsTh":   { id:"jupiter-exchange-solana", symbol:"JUP", name:"Jupiter", decimals:6 },
+    "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R": { id:"raydium", symbol:"RAY", name:"Raydium", decimals:6 },
+    "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263": { id:"bonk", symbol:"BONK", name:"Bonk", decimals:5 },
+    "So11111111111111111111111111111111111111112":  { id:"solana", symbol:"wSOL", name:"Wrapped SOL", decimals:9 }
   };
 
   var state = {
@@ -525,7 +525,7 @@
   }
 
   // Satu kali panggilan ke satu server, dibatasi waktu tunggu.
-  function rpcOnce(url, method, params){
+  function rpcOnce(url, method, params, timeoutMs){
     var controller = ("AbortController" in window) ? new AbortController() : null;
     var request = fetch(url, {
       method: "POST",
@@ -543,20 +543,21 @@
       setTimeout(function(){
         if (controller) { try { controller.abort(); } catch(e){} }
         reject(new Error("RPC timeout"));
-      }, RPC_TIMEOUT_MS);
+      }, timeoutMs || RPC_TIMEOUT_MS);
     });
     return Promise.race([request, timeout]);
   }
 
   // Coba server yang terakhir berhasil dulu, lalu server cadangan lainnya,
   // diulang beberapa putaran dengan jeda — supaya jaringan lambat tetap
-  // berkesempatan berhasil sebelum menyerah.
-  function rpc(method, params, onStatus){
+  // berkesempatan berhasil sebelum menyerah. Metode berat (daftar token)
+  // boleh meminta waktu tunggu dan jumlah putaran sendiri.
+  function rpc(method, params, onStatus, timeoutMs, rounds){
     var order = [];
     for (var i = 0; i < RPC_ENDPOINTS.length; i++){
       order.push((rpcPreferred + i) % RPC_ENDPOINTS.length);
     }
-    var totalAttempts = order.length * RPC_ROUNDS;
+    var totalAttempts = order.length * (rounds || RPC_ROUNDS);
     var attempt = 0;
     function tryNext(){
       if (attempt >= totalAttempts){
@@ -565,7 +566,7 @@
       var idx = order[attempt % order.length];
       attempt++;
       if (onStatus) onStatus(attempt, totalAttempts);
-      return rpcOnce(RPC_ENDPOINTS[idx], method, params)
+      return rpcOnce(RPC_ENDPOINTS[idx], method, params, timeoutMs)
         .then(function(result){
           rpcPreferred = idx; // ingat server ini untuk panggilan berikutnya
           return result;
@@ -607,15 +608,126 @@
       });
   }
 
-  function fetchTokens(address, seq){
-    state.tokensStatus = "loading";
+  /* ---------- Daftar token ----------
+     getTokenAccountsByOwner adalah metode paling berat di RPC publik:
+     server gratis sering menolaknya atau menjawab sangat lambat, apalagi
+     dengan encoding jsonParsed yang jawabannya bisa bergiga-giga untuk
+     dompet besar. Karena itu daftar token diambil dengan cara ringan:
+     dataSlice hanya meminta 72 byte pertama tiap akun token (alamat mint
+     + jumlah mentah), lalu jumlah desimal tiap mint dibaca terpisah lewat
+     getMultipleAccounts yang ringan. Waktu tunggunya juga jauh lebih
+     panjang daripada panggilan biasa. Kalau jalur ringan ini gagal total,
+     barulah dicoba cara lama (jsonParsed) sebagai cadangan terakhir. */
+  var TOKEN_TIMEOUT_MS = 30000;
+  var B58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+
+  function b64ToBytes(b64){
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+  function base58Encode(bytes){
+    var zeros = 0;
+    while (zeros < bytes.length && bytes[zeros] === 0) zeros++;
+    var digits = [0];
+    for (var i = zeros; i < bytes.length; i++){
+      var carry = bytes[i];
+      for (var j = 0; j < digits.length; j++){
+        carry += digits[j] << 8;
+        digits[j] = carry % 58;
+        carry = (carry / 58) | 0;
+      }
+      while (carry){ digits.push(carry % 58); carry = (carry / 58) | 0; }
+    }
+    var out = "";
+    for (var z = 0; z < zeros; z++) out += "1";
+    for (var k = digits.length - 1; k >= 0; k--) out += B58_ALPHABET[digits[k]];
+    return out;
+  }
+  function u64leToBigInt(bytes, offset){
+    var v = BigInt(0);
+    for (var i = 7; i >= 0; i--) v = v * BigInt(256) + BigInt(bytes[offset + i]);
+    return v;
+  }
+
+  // Jalur ringan: potongan byte akun token + desimal mint dibaca terpisah.
+  function fetchTokenAccountsSliced(address, seq){
+    return rpc("getTokenAccountsByOwner", [
+      address,
+      { programId: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" },
+      { encoding: "base64", dataSlice: { offset: 0, length: 72 } }
+    ], walletStatusCb(seq), TOKEN_TIMEOUT_MS, 2)
+    .then(function(result){
+      var raw = [];
+      (result.value || []).forEach(function(acc){
+        try {
+          var data = acc.account.data;
+          var b64 = (data && typeof data === "object") ? data[0] : null;
+          if (!b64) return;
+          var bytes = b64ToBytes(b64);
+          if (bytes.length < 72) return;
+          var amount = u64leToBigInt(bytes, 64);
+          if (amount > BigInt(0)){
+            raw.push({ mint: base58Encode(bytes.subarray(0, 32)), raw: amount });
+          }
+        } catch(e){ /* abaikan akun yang tidak bisa dibaca */ }
+      });
+      return raw;
+    })
+    .then(function(raw){
+      // Desimal untuk mint yang belum dikenal, dibaca per 100 mint.
+      // Di akun mint, jumlah desimal tersimpan sebagai 1 byte di offset 44.
+      var need = [];
+      var seen = {};
+      raw.forEach(function(t){
+        if (!KNOWN_MINTS[t.mint] && !seen[t.mint]){ seen[t.mint] = true; need.push(t.mint); }
+      });
+      var decimals = {};
+      var chain = Promise.resolve();
+      for (var i = 0; i < need.length; i += 100){
+        (function(chunk){
+          chain = chain.then(function(){
+            return rpc("getMultipleAccounts", [
+              chunk,
+              { encoding: "base64", dataSlice: { offset: 44, length: 1 } }
+            ], null, TOKEN_TIMEOUT_MS, 2)
+            .then(function(result){
+              (result.value || []).forEach(function(acc, idx){
+                if (!acc) throw new Error("Akun mint tidak ditemukan");
+                var d = acc.data;
+                var b64 = (d && typeof d === "object") ? d[0] : null;
+                if (!b64) throw new Error("Data mint tidak terbaca");
+                decimals[chunk[idx]] = b64ToBytes(b64)[0];
+              });
+            });
+          });
+        })(need.slice(i, i + 100));
+      }
+      return chain.then(function(){
+        var list = raw.map(function(t){
+          var dec = KNOWN_MINTS[t.mint] ? KNOWN_MINTS[t.mint].decimals : decimals[t.mint];
+          if (typeof dec !== "number") throw new Error("Desimal token tidak diketahui");
+          return {
+            mint: t.mint,
+            uiAmount: Number(t.raw) / Math.pow(10, dec),
+            known: KNOWN_MINTS[t.mint] || null
+          };
+        }).filter(function(t){ return t.uiAmount > 0; });
+        list.sort(function(a, b){ return b.uiAmount - a.uiAmount; });
+        return list;
+      });
+    });
+  }
+
+  // Cadangan terakhir: cara lama dengan jsonParsed.
+  function fetchTokenAccountsParsed(address, seq){
     return rpc("getTokenAccountsByOwner", [
       address,
       { programId: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" },
       { encoding: "jsonParsed" }
-    ], walletStatusCb(seq))
+    ], walletStatusCb(seq), TOKEN_TIMEOUT_MS, 2)
       .then(function(result){
-        if (seq !== walletSeq) return;
         var list = [];
         (result.value || []).forEach(function(acc){
           try {
@@ -628,6 +740,19 @@
           } catch(e){ /* abaikan akun yang tidak bisa dibaca */ }
         });
         list.sort(function(a, b){ return b.uiAmount - a.uiAmount; });
+        return list;
+      });
+  }
+
+  function fetchTokens(address, seq){
+    state.tokensStatus = "loading";
+    return fetchTokenAccountsSliced(address, seq)
+      .catch(function(){
+        if (seq !== walletSeq) throw new Error("Sudah digantikan pemuatan yang lebih baru");
+        return fetchTokenAccountsParsed(address, seq);
+      })
+      .then(function(list){
+        if (seq !== walletSeq) return;
         state.tokens = list;
         state.tokensStatus = "ok";
       })
